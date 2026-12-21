@@ -52,7 +52,8 @@ CREATE TABLE public.api_tokens (
     token_digest character varying NOT NULL,
     last_used_at timestamp(6) without time zone,
     created_at timestamp(6) without time zone NOT NULL,
-    updated_at timestamp(6) without time zone NOT NULL
+    updated_at timestamp(6) without time zone NOT NULL,
+    revoked_at timestamp(6) without time zone
 );
 
 
@@ -633,6 +634,7 @@ ALTER TABLE ONLY public.api_tokens
 SET search_path TO "$user", public;
 
 INSERT INTO "schema_migrations" (version) VALUES
+('20261221100516'),
 ('20261026201028'),
 ('20261026194646'),
 ('20261026194250'),

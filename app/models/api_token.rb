@@ -5,6 +5,8 @@ class ApiToken < ApplicationRecord
 
   validates :name, presence: true
 
+  scope :active, -> { where(revoked_at: nil) }
+
   before_create :generate_token
 
   def self.digest(token)
@@ -14,7 +16,15 @@ class ApiToken < ApplicationRecord
   def self.authenticate(token)
     return if token.blank?
 
-    find_by(token_digest: digest(token))&.tap { |api_token| api_token.touch(:last_used_at) }
+    active.find_by(token_digest: digest(token))&.tap { |api_token| api_token.touch(:last_used_at) }
+  end
+
+  def revoke
+    update!(revoked_at: Time.current) unless revoked?
+  end
+
+  def revoked?
+    revoked_at.present?
   end
 
   private

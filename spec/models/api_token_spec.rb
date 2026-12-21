@@ -37,4 +37,26 @@ RSpec.describe ApiToken, type: :model do
       expect(described_class.authenticate("")).to be_nil
     end
   end
+
+  describe "#revoke" do
+    let(:api_token) { create(:api_token) }
+
+    it "records when the token was revoked" do
+      freeze_time do
+        api_token.revoke
+
+        expect(api_token.reload.revoked_at).to eq(Time.current)
+        expect(api_token).to be_revoked
+      end
+    end
+
+    it "keeps the first revocation time" do
+      revoked_at = 2.days.ago.round
+      api_token.update!(revoked_at: revoked_at)
+
+      api_token.revoke
+
+      expect(api_token.reload.revoked_at).to eq(revoked_at)
+    end
+  end
 end
