@@ -155,6 +155,8 @@ than joining first.
   names have a maximum length, in the service, the model and a check constraint. The ledger's
   constraints are added `NOT VALID`: rows that predate them can never be corrected, so only new
   rows are checked.
+- **Content Security Policy**: scripts and styles load only from the app or carry a nonce that
+  changes on every response, so an injected `<script>` would not run even if escaping failed.
 
 ## Running it
 
@@ -243,7 +245,7 @@ SHOW_BROWSER=1 bin/rspec spec/system   # watch the browser specs in a visible Ch
 | --- | --- | --- |
 | Models | 81 | validations and associations (shoulda-matchers), plus the database constraints and the append-only trigger with validations bypassed |
 | Services | 53 | every business rule: FEFO, expiry, atomic transfers and idempotency, with two thread-based concurrency specs |
-| Requests | 60 | the API contract, authentication, the error format and idempotent replays, plus the sign-in and password reset flows |
+| Requests | 62 | the API contract, authentication, the error format and idempotent replays, plus the sign-in and password reset flows |
 | System | 23 | UI flows with `rack_test`; Turbo Frames and Stimulus in headless Chrome |
 | Reports, forms, jobs, mailers and others | 50 | query objects, form objects, the daily job, emails, `recurring.yml`, seeds and the rake task |
 
