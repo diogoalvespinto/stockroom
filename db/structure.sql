@@ -53,7 +53,8 @@ CREATE TABLE public.api_tokens (
     last_used_at timestamp(6) without time zone,
     created_at timestamp(6) without time zone NOT NULL,
     updated_at timestamp(6) without time zone NOT NULL,
-    revoked_at timestamp(6) without time zone
+    revoked_at timestamp(6) without time zone,
+    CONSTRAINT api_tokens_name_length CHECK ((char_length((name)::text) <= 100))
 );
 
 
@@ -426,6 +427,14 @@ ALTER TABLE ONLY public.items
 
 
 --
+-- Name: lots lots_lot_number_length; Type: CHECK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE public.lots
+    ADD CONSTRAINT lots_lot_number_length CHECK ((char_length((lot_number)::text) <= 50)) NOT VALID;
+
+
+--
 -- Name: lots lots_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -455,6 +464,22 @@ ALTER TABLE ONLY public.sessions
 
 ALTER TABLE ONLY public.stock_movements
     ADD CONSTRAINT stock_movements_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: stock_movements stock_movements_quantity_within_limit; Type: CHECK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE public.stock_movements
+    ADD CONSTRAINT stock_movements_quantity_within_limit CHECK ((abs(quantity) <= 1000000)) NOT VALID;
+
+
+--
+-- Name: stock_movements stock_movements_reason_length; Type: CHECK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE public.stock_movements
+    ADD CONSTRAINT stock_movements_reason_length CHECK ((char_length(reason) <= 500)) NOT VALID;
 
 
 --
@@ -634,6 +659,7 @@ ALTER TABLE ONLY public.api_tokens
 SET search_path TO "$user", public;
 
 INSERT INTO "schema_migrations" (version) VALUES
+('20261221110034'),
 ('20261221100516'),
 ('20261026201028'),
 ('20261026194646'),

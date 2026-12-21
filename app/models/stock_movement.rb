@@ -11,7 +11,11 @@ class StockMovement < ApplicationRecord
     adjustment: "adjustment"
   }, validate: true
 
-  validates :quantity, numericality: { only_integer: true, other_than: 0 }
+  validates :quantity, numericality: {
+    only_integer: true, other_than: 0,
+    greater_than_or_equal_to: -Stock::Operation::MAX_QUANTITY, less_than_or_equal_to: Stock::Operation::MAX_QUANTITY
+  }
+  validates :reason, length: { maximum: 500 }
   validates :quantity, numericality: { greater_than: 0 }, if: -> { receipt? || transfer_in? }
   validates :quantity, numericality: { less_than: 0 }, if: -> { issue? || transfer_out? }
   validates :reason, presence: true, if: :adjustment?

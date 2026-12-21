@@ -47,6 +47,11 @@ RSpec.describe Stock::Receive do
     end
   end
 
+  it "rejects a quantity beyond the most one movement can hold" do
+    expect { receive_stock(quantity: "99999999999999999999") }
+      .to raise_error(Stock::InvalidRequest, "Quantity cannot exceed 1000000")
+  end
+
   it "accepts a quantity typed into a form" do
     expect(receive_stock(quantity: "12").quantity).to eq(12)
   end

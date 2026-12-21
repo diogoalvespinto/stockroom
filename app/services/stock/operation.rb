@@ -1,5 +1,7 @@
 module Stock
   class Operation
+    MAX_QUANTITY = 1_000_000
+
     def self.call(...)
       new(...).call
     end
@@ -12,6 +14,12 @@ module Stock
       def positive_quantity(value)
         quantity = whole_number(value)
         raise InvalidRequest, "Quantity must be a positive whole number" unless quantity&.positive?
+
+        within_limit(quantity)
+      end
+
+      def within_limit(quantity)
+        raise InvalidRequest, "Quantity cannot exceed #{MAX_QUANTITY}" if quantity.abs > MAX_QUANTITY
 
         quantity
       end

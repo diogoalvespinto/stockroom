@@ -21,13 +21,13 @@
 
       <div class="field">
         <%= form.label :quantity %>
-        <%= form.number_field :quantity, min: 1, step: 1, required: true %>
+        <%= form.number_field :quantity, min: 1, max: Stock::Operation::MAX_QUANTITY, step: 1, required: true %>
       </div>
     </div>
 
     <div class="field">
       <%= form.label :reason, "Reason (optional)" %>
-      <%= form.text_field :reason %>
+      <%= form.text_field :reason, maxlength: 500 %>
     </div>
 
     <%= form.submit "Issue", class: "button" %>

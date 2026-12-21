@@ -8,7 +8,7 @@ class StockForm
 
       yield
       true
-    rescue Stock::Error => error
+    rescue Stock::Error, ActiveRecord::RecordInvalid => error
       errors.add(:base, error.message)
       false
     end

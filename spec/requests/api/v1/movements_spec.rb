@@ -55,6 +55,13 @@ RSpec.describe "api stock movements", type: :request do
         "code" => "invalid_request", "message" => "Quantity must be a positive whole number"
       )
     end
+
+    it "answers 422 for a quantity too large for the database" do
+      post_json api_v1_receipts_path, body.merge(quantity: 99_999_999_999_999_999_999), token: token
+
+      expect(response).to have_http_status(:unprocessable_content)
+      expect(error_code).to eq("invalid_request")
+    end
   end
 
   describe "POST /api/v1/issues" do

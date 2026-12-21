@@ -119,7 +119,26 @@ RSpec.describe StockMovement, type: :model do
     end
   end
 
+  describe "limits" do
+    it { is_expected.to validate_numericality_of(:quantity).is_less_than_or_equal_to(1_000_000) }
+    it { is_expected.to validate_length_of(:reason).is_at_most(500) }
+  end
+
   describe "database constraints" do
+    it "rejects a quantity beyond one million" do
+      movement = build(:stock_movement, quantity: 1_000_001)
+
+      expect { movement.save!(validate: false) }
+        .to raise_error(ActiveRecord::CheckViolation, /stock_movements_quantity_within_limit/)
+    end
+
+    it "rejects a reason longer than 500 characters" do
+      movement = build(:stock_movement, reason: "x" * 501)
+
+      expect { movement.save!(validate: false) }
+        .to raise_error(ActiveRecord::CheckViolation, /stock_movements_reason_length/)
+    end
+
     it "rejects an outbound movement with a positive quantity" do
       movement = build(:stock_movement, :issue, quantity: 5)
 

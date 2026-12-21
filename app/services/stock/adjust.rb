@@ -12,6 +12,8 @@ module Stock
       quantity = whole_number(@quantity)
       raise InvalidRequest, "Quantity must be a non-zero whole number" if quantity.nil? || quantity.zero?
 
+      within_limit(quantity)
+
       StockMovement.transaction do
         reserve(@lot, @warehouse, -quantity) if quantity.negative?
 

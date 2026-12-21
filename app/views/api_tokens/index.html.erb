@@ -16,7 +16,7 @@
 
     <div class="field">
       <%= form.label :name %>
-      <%= form.text_field :name, required: true, placeholder: "e.g. ERP integration" %>
+      <%= form.text_field :name, required: true, maxlength: 100, placeholder: "e.g. ERP integration" %>
     </div>
 
     <%= form.submit "Create token", class: "button" %>

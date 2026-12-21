@@ -41,4 +41,10 @@ RSpec.describe Stock::Adjust do
       expect { adjust(quantity) }.to raise_error(Stock::InvalidRequest, "Quantity must be a non-zero whole number")
     end
   end
+
+  [ 1_000_001, -1_000_001 ].each do |quantity|
+    it "rejects #{quantity}, beyond the most one movement can hold" do
+      expect { adjust(quantity) }.to raise_error(Stock::InvalidRequest, "Quantity cannot exceed 1000000")
+    end
+  end
 end

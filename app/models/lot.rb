@@ -4,7 +4,7 @@ class Lot < ApplicationRecord
 
   normalizes :lot_number, with: ->(lot_number) { lot_number.strip.upcase }
 
-  validates :lot_number, presence: true, uniqueness: { scope: :item_id }
+  validates :lot_number, presence: true, uniqueness: { scope: :item_id }, length: { maximum: 50 }
 
   scope :usable_on, ->(date) { where(expiry_date: nil).or(where(expiry_date: date..)) }
   scope :fefo, -> { order(arel_table[:expiry_date].asc.nulls_last, :id) }

@@ -12,6 +12,13 @@ RSpec.describe Lot, type: :model do
     it { is_expected.to validate_presence_of(:lot_number) }
     it { is_expected.to validate_uniqueness_of(:lot_number).scoped_to(:item_id).case_insensitive }
     it { is_expected.to allow_value(nil).for(:expiry_date) }
+    it { is_expected.to validate_length_of(:lot_number).is_at_most(50) }
+  end
+
+  it "rejects a lot number longer than 50 characters in the database" do
+    lot.lot_number = "L" * 51
+
+    expect { lot.save!(validate: false) }.to raise_error(ActiveRecord::CheckViolation, /lots_lot_number_length/)
   end
 
   describe "normalization" do

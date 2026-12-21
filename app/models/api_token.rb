@@ -3,7 +3,7 @@ class ApiToken < ApplicationRecord
 
   attr_reader :token
 
-  validates :name, presence: true
+  validates :name, presence: true, length: { maximum: 100 }
 
   scope :active, -> { where(revoked_at: nil) }
 

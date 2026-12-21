@@ -39,4 +39,11 @@ RSpec.describe ReceiptForm do
     expect(receipt.save(user: user)).to be(false)
     expect(receipt.errors.full_messages).to eq([ "Quantity must be a positive whole number" ])
   end
+
+  it "turns a record the database would refuse into an error message" do
+    receipt = form(lot_number: "L" * 51)
+
+    expect(receipt.save(user: user)).to be(false)
+    expect(receipt.errors.full_messages).to eq([ "Validation failed: Lot number is too long (maximum is 50 characters)" ])
+  end
 end
