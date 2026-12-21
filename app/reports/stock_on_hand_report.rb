@@ -1,5 +1,6 @@
 class StockOnHandReport
   PER_PAGE = 50
+  MAX_PAGE = 100_000
 
   Row = Data.define(:warehouse, :lot, :quantity) do
     def item
@@ -43,6 +44,7 @@ class StockOnHandReport
   end
 
   def page(number, per: PER_PAGE)
+    number = number.clamp(1, MAX_PAGE)
     found = sums(in_display_order.limit(per).offset((number - 1) * per), Arel.sql("COUNT(*) OVER ()"))
     total = found.first&.last || count
 

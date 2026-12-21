@@ -82,6 +82,13 @@ RSpec.describe "Stock on hand", type: :system do
       expect(page).to have_no_text("G-1")
     end
 
+    it "copes with a page number too large for the database" do
+      sign_in_as(user)
+      visit root_path(page: 10**30)
+
+      expect(page).to have_text("No stock on hand.")
+    end
+
     it "shows the first page for a page number it does not understand" do
       sign_in_as(user)
       visit root_path(page: "last")

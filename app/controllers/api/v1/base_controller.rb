@@ -5,6 +5,11 @@ module Api
 
       before_action :authenticate
 
+      rescue_from StandardError do |error|
+        Rails.error.report(error, handled: true)
+        render_error :internal_server_error, "internal_error", "Something went wrong on our side"
+      end
+
       rescue_from ActionDispatch::Http::Parameters::ParseError do
         render_error :bad_request, "malformed_json", "The request body is not valid JSON"
       end

@@ -62,6 +62,17 @@ RSpec.describe "api stock movements", type: :request do
       expect(response).to have_http_status(:unprocessable_content)
       expect(error_code).to eq("invalid_request")
     end
+
+    it "answers an unexpected failure with the json error format" do
+      allow(Stock::Receive).to receive(:call).and_raise("boom")
+
+      post_json api_v1_receipts_path, body, token: token
+
+      expect(response).to have_http_status(:internal_server_error)
+      expect(response.parsed_body).to eq(
+        "error" => { "code" => "internal_error", "message" => "Something went wrong on our side" }
+      )
+    end
   end
 
   describe "POST /api/v1/issues" do
