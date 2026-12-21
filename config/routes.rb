@@ -4,6 +4,9 @@ Rails.application.routes.draw do
   root "stock#index"
   resources :receipts, only: %i[new create]
   resources :issues, only: %i[new create]
+  resources :api_tokens, only: %i[index create] do
+    resource :revocation, only: :create
+  end
   get "reports/expiring", to: "reports#expiring", as: :expiring_report
   get "reports/below-reorder-level", to: "reports#below_reorder_level", as: :below_reorder_level_report
 

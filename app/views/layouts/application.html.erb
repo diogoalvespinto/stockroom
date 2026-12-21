@@ -36,6 +36,7 @@
         </nav>
         <div class="account">
           <span><%= Current.user.email_address %></span>
+          <%= nav_link "API tokens", api_tokens_path %>
           <%= button_to "Sign out", session_path, method: :delete, class: "button button-quiet" %>
         </div>
       <% end %>

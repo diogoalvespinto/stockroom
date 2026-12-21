@@ -1,0 +1,62 @@
+<% content_for :title, "API tokens · Stockroom" %>
+
+<section class="card">
+  <h1>API tokens</h1>
+  <p class="hint">Other systems use a token to call the Stockroom API on your behalf. Revoke a token as soon as it is no longer needed or may have leaked.</p>
+
+  <% if @api_token.token %>
+    <div class="token-reveal" role="status">
+      <p><strong>Copy the token for <%= @api_token.name %> now.</strong> It will not be shown again.</p>
+      <code class="token" id="new_token"><%= @api_token.token %></code>
+    </div>
+  <% end %>
+
+  <%= form_with model: @api_token.token ? ApiToken.new : @api_token, url: api_tokens_path, class: "form form-inline", data: { turbo: false } do |form| %>
+    <%= render "shared/form_errors", form: form %>
+
+    <div class="field">
+      <%= form.label :name %>
+      <%= form.text_field :name, required: true, placeholder: "e.g. ERP integration" %>
+    </div>
+
+    <%= form.submit "Create token", class: "button" %>
+  <% end %>
+</section>
+
+<% if @api_tokens.any? %>
+  <table class="table">
+    <thead>
+      <tr>
+        <th>Name</th>
+        <th>Created</th>
+        <th>Last used</th>
+        <th>Status</th>
+        <th></th>
+      </tr>
+    </thead>
+    <tbody>
+      <% @api_tokens.each do |api_token| %>
+        <tr id="<%= dom_id(api_token) %>">
+          <td><%= api_token.name %></td>
+          <td><%= l(api_token.created_at, format: :short) %></td>
+          <td><%= api_token.last_used_at ? l(api_token.last_used_at, format: :short) : "Never" %></td>
+          <td>
+            <% if api_token.revoked? %>
+              <span class="badge badge-danger">Revoked</span>
+            <% else %>
+              Active
+            <% end %>
+          </td>
+          <td class="number">
+            <% unless api_token.revoked? %>
+              <%= button_to "Revoke", api_token_revocation_path(api_token), class: "button button-quiet",
+                    form: { data: { turbo_confirm: "Revoke #{api_token.name}? Requests using it will be refused." } } %>
+            <% end %>
+          </td>
+        </tr>
+      <% end %>
+    </tbody>
+  </table>
+<% else %>
+  <p class="empty">No API tokens yet.</p>
+<% end %>
