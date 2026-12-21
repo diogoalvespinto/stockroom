@@ -104,6 +104,11 @@ jobs:
       - name: Run the test suite with coverage thresholds
         run: bin/rspec
 
+      - name: Check that the API description matches the request specs
+        run: |
+          OPENAPI=1 bin/rspec spec/requests/api --order defined
+          git diff --exit-code doc/openapi.yaml
+
       - name: Upload the coverage report
         if: always()
         uses: actions/upload-artifact@v7

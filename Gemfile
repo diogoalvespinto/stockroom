@@ -60,4 +60,6 @@ group :test do
   gem "selenium-webdriver", "~> 4.51"
 
   gem "simplecov", "~> 1.3", require: false
+
+  gem "rspec-openapi", "~> 0.37", require: false
 end

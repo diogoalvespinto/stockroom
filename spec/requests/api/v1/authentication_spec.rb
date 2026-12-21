@@ -34,7 +34,7 @@ RSpec.describe "api authentication", type: :request do
     expect(response).to have_http_status(:unauthorized)
   end
 
-  it "answers a malformed json body with the json error format" do
+  it "answers a malformed json body with the json error format", openapi: false do
     post api_v1_issues_path, params: '{"item_id":',
       headers: api_headers(api_token.token, idempotency_key: "k-1").merge("Content-Type" => "application/json")
 
@@ -43,7 +43,7 @@ RSpec.describe "api authentication", type: :request do
     expect(error_code).to eq("malformed_json")
   end
 
-  it "answers unknown api paths with the json error format" do
+  it "answers unknown api paths with the json error format", openapi: false do
     get "/api/v1/nowhere", headers: api_headers(api_token.token)
 
     expect(response).to have_http_status(:not_found)

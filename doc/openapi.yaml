@@ -1,0 +1,927 @@
+# Generated from the request specs. Do not edit by hand: run
+# OPENAPI=1 bin/rspec spec/requests/api --order defined
+---
+openapi: 3.2.0
+info:
+  title: Stockroom API
+  version: v1
+  description: Lot-based inventory. Stock is derived from an append-only ledger of
+    movements. Every POST requires an Idempotency-Key header.
+servers:
+- url: http://localhost:3000
+paths:
+  "/api/v1/adjustments":
+    post:
+      summary: create
+      tags:
+      - Api::V1::Adjustment
+      parameters:
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                lot_id:
+                  type: integer
+                warehouse_id:
+                  type: integer
+                quantity:
+                  type: integer
+                reason:
+                  type: string
+              required:
+              - lot_id
+              - warehouse_id
+              - quantity
+              - reason
+      responses:
+        '201':
+          description: records an adjustment with its reason
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  movements:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id:
+                          type: integer
+                        kind:
+                          type: string
+                        quantity:
+                          type: integer
+                        warehouse_id:
+                          type: integer
+                        lot:
+                          type: object
+                          properties:
+                            id:
+                              type: integer
+                            item_id:
+                              type: integer
+                            lot_number:
+                              type: string
+                            expiry_date:
+                              type: string
+                          required:
+                          - id
+                          - item_id
+                          - lot_number
+                          - expiry_date
+                        transfer_id:
+                          type: 'null'
+                        reason:
+                          type: string
+                        user_id:
+                          type: integer
+                        created_at:
+                          type: string
+                      required:
+                      - id
+                      - kind
+                      - quantity
+                      - warehouse_id
+                      - lot
+                      - transfer_id
+                      - reason
+                      - user_id
+                      - created_at
+                required:
+                - movements
+        '422':
+          description: answers 422 with field errors when the reason is missing
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: object
+                    properties:
+                      code:
+                        type: string
+                      message:
+                        type: string
+                      details:
+                        type: object
+                        properties:
+                          reason:
+                            type: array
+                            items:
+                              type: string
+                        required:
+                        - reason
+                    required:
+                    - code
+                    - message
+                    - details
+                required:
+                - error
+  "/api/v1/issues":
+    post:
+      summary: create
+      tags:
+      - Api::V1::Issue
+      parameters:
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                item_id:
+                  type: integer
+                warehouse_id:
+                  type: integer
+                quantity:
+                  type: integer
+                reason:
+                  type: string
+              required:
+              - item_id
+              - warehouse_id
+              - quantity
+      responses:
+        '201':
+          description: returns one movement per lot the request was split across
+          headers:
+            Idempotent-Replayed:
+              schema:
+                type: boolean
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  movements:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id:
+                          type: integer
+                        kind:
+                          type: string
+                        quantity:
+                          type: integer
+                        warehouse_id:
+                          type: integer
+                        lot:
+                          type: object
+                          properties:
+                            id:
+                              type: integer
+                            item_id:
+                              type: integer
+                            lot_number:
+                              type: string
+                            expiry_date:
+                              type: string
+                          required:
+                          - id
+                          - item_id
+                          - lot_number
+                          - expiry_date
+                        transfer_id:
+                          type: 'null'
+                        reason:
+                          type:
+                          - string
+                          - 'null'
+                        user_id:
+                          type: integer
+                        created_at:
+                          type: string
+                      required:
+                      - id
+                      - kind
+                      - quantity
+                      - warehouse_id
+                      - lot
+                      - transfer_id
+                      - reason
+                      - user_id
+                      - created_at
+                required:
+                - movements
+        '400':
+          description: rejects an Idempotency-Key of 256 characters
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: object
+                    properties:
+                      code:
+                        type: string
+                      message:
+                        type: string
+                    required:
+                    - code
+                    - message
+                required:
+                - error
+        '401':
+          description: requires authentication
+          headers:
+            WWW-Authenticate:
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: object
+                    properties:
+                      code:
+                        type: string
+                      message:
+                        type: string
+                    required:
+                    - code
+                    - message
+                required:
+                - error
+        '422':
+          description: answers 422 with the available quantity when stock is short
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: object
+                    properties:
+                      code:
+                        type: string
+                      message:
+                        type: string
+                      details:
+                        type: object
+                        properties:
+                          requested:
+                            type: integer
+                          available:
+                            type: integer
+                        required:
+                        - requested
+                        - available
+                    required:
+                    - code
+                    - message
+                required:
+                - error
+  "/api/v1/items":
+    get:
+      summary: index
+      tags:
+      - Api::V1::Item
+      responses:
+        '200':
+          description: lists the items ordered by sku
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id:
+                          type: integer
+                        sku:
+                          type: string
+                        name:
+                          type: string
+                        unit_of_measure:
+                          type: string
+                        reorder_level:
+                          type: integer
+                      required:
+                      - id
+                      - sku
+                      - name
+                      - unit_of_measure
+                      - reorder_level
+                required:
+                - items
+  "/api/v1/items/{item_id}/lots":
+    get:
+      summary: index
+      tags:
+      - Api::V1::Lot
+      parameters:
+      - name: item_id
+        in: path
+        required: true
+        schema:
+          type: integer
+      responses:
+        '200':
+          description: lists the item's lots in fefo order
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  lots:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id:
+                          type: integer
+                        item_id:
+                          type: integer
+                        lot_number:
+                          type: string
+                        expiry_date:
+                          type: string
+                      required:
+                      - id
+                      - item_id
+                      - lot_number
+                      - expiry_date
+                required:
+                - lots
+        '404':
+          description: answers 404 for an unknown item
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: object
+                    properties:
+                      code:
+                        type: string
+                      message:
+                        type: string
+                    required:
+                    - code
+                    - message
+                required:
+                - error
+  "/api/v1/receipts":
+    post:
+      summary: create
+      tags:
+      - Api::V1::Receipt
+      parameters:
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                item_id:
+                  type: integer
+                warehouse_id:
+                  type: integer
+                lot_number:
+                  type: string
+                expiry_date:
+                  type: string
+                quantity:
+                  type: integer
+              required:
+              - item_id
+              - warehouse_id
+              - lot_number
+              - expiry_date
+              - quantity
+      responses:
+        '201':
+          description: receives stock and returns the movement
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  movements:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id:
+                          type: integer
+                        kind:
+                          type: string
+                        quantity:
+                          type: integer
+                        warehouse_id:
+                          type: integer
+                        lot:
+                          type: object
+                          properties:
+                            id:
+                              type: integer
+                            item_id:
+                              type: integer
+                            lot_number:
+                              type: string
+                            expiry_date:
+                              type: string
+                          required:
+                          - id
+                          - item_id
+                          - lot_number
+                          - expiry_date
+                        transfer_id:
+                          type: 'null'
+                        reason:
+                          type: 'null'
+                        user_id:
+                          type: integer
+                        created_at:
+                          type: string
+                      required:
+                      - id
+                      - kind
+                      - quantity
+                      - warehouse_id
+                      - lot
+                      - transfer_id
+                      - reason
+                      - user_id
+                      - created_at
+                required:
+                - movements
+        '400':
+          description: answers 400 when a required field is missing
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: object
+                    properties:
+                      code:
+                        type: string
+                      message:
+                        type: string
+                    required:
+                    - code
+                    - message
+                required:
+                - error
+        '404':
+          description: answers 404 for an unknown warehouse
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: object
+                    properties:
+                      code:
+                        type: string
+                      message:
+                        type: string
+                    required:
+                    - code
+                    - message
+                required:
+                - error
+        '422':
+          description: answers 422 for a quantity too large for the database
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: object
+                    properties:
+                      code:
+                        type: string
+                      message:
+                        type: string
+                    required:
+                    - code
+                    - message
+                required:
+                - error
+        '500':
+          description: answers an unexpected failure with the json error format
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: object
+                    properties:
+                      code:
+                        type: string
+                      message:
+                        type: string
+                    required:
+                    - code
+                    - message
+                required:
+                - error
+  "/api/v1/reports/below_reorder_level":
+    get:
+      summary: below_reorder_level
+      tags:
+      - Api::V1::Report
+      responses:
+        '200':
+          description: lists items short of their reorder level with the shortfall
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        item:
+                          type: object
+                          properties:
+                            id:
+                              type: integer
+                            sku:
+                              type: string
+                            name:
+                              type: string
+                            unit_of_measure:
+                              type: string
+                            reorder_level:
+                              type: integer
+                          required:
+                          - id
+                          - sku
+                          - name
+                          - unit_of_measure
+                          - reorder_level
+                        usable_quantity:
+                          type: integer
+                        shortfall:
+                          type: integer
+                      required:
+                      - item
+                      - usable_quantity
+                      - shortfall
+                required:
+                - items
+  "/api/v1/reports/expiring_lots":
+    get:
+      summary: expiring_lots
+      tags:
+      - Api::V1::Report
+      parameters:
+      - name: days
+        in: query
+        required: false
+        schema:
+          oneOf:
+          - type: integer
+          - type: string
+      responses:
+        '200':
+          description: defaults to 30 days
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  within_days:
+                    type: integer
+                  lots:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        warehouse_id:
+                          type: integer
+                        item_id:
+                          type: integer
+                        lot:
+                          type: object
+                          properties:
+                            id:
+                              type: integer
+                            item_id:
+                              type: integer
+                            lot_number:
+                              type: string
+                            expiry_date:
+                              type: string
+                          required:
+                          - id
+                          - item_id
+                          - lot_number
+                          - expiry_date
+                        quantity:
+                          type: integer
+                        days_left:
+                          type: integer
+                      required:
+                      - warehouse_id
+                      - item_id
+                      - lot
+                      - quantity
+                      - days_left
+                required:
+                - within_days
+                - lots
+        '400':
+          description: rejects a window that is not between 1 and 365 days
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: object
+                    properties:
+                      code:
+                        type: string
+                      message:
+                        type: string
+                    required:
+                    - code
+                    - message
+                required:
+                - error
+  "/api/v1/stock":
+    get:
+      summary: index
+      tags:
+      - Api::V1::Stock
+      parameters:
+      - name: after
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: warehouse_id
+        in: query
+        required: false
+        schema:
+          type: integer
+      responses:
+        '200':
+          description: does not skip a lot when a lot on an earlier page runs out
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  stock:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        warehouse_id:
+                          type: integer
+                        item_id:
+                          type: integer
+                        lot:
+                          type: object
+                          properties:
+                            id:
+                              type: integer
+                            item_id:
+                              type: integer
+                            lot_number:
+                              type: string
+                            expiry_date:
+                              type: string
+                          required:
+                          - id
+                          - item_id
+                          - lot_number
+                          - expiry_date
+                        quantity:
+                          type: integer
+                      required:
+                      - warehouse_id
+                      - item_id
+                      - lot
+                      - quantity
+                  next_cursor:
+                    type:
+                    - string
+                    - 'null'
+                required:
+                - stock
+                - next_cursor
+        '400':
+          description: rejects a cursor it did not issue
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: object
+                    properties:
+                      code:
+                        type: string
+                      message:
+                        type: string
+                    required:
+                    - code
+                    - message
+                required:
+                - error
+  "/api/v1/transfers":
+    post:
+      summary: create
+      tags:
+      - Api::V1::Transfer
+      parameters:
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                lot_id:
+                  type: integer
+                from_warehouse_id:
+                  type: integer
+                to_warehouse_id:
+                  type: integer
+                quantity:
+                  type: integer
+              required:
+              - lot_id
+              - from_warehouse_id
+              - to_warehouse_id
+              - quantity
+      responses:
+        '201':
+          description: returns both legs of the transfer
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  movements:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id:
+                          type: integer
+                        kind:
+                          type: string
+                        quantity:
+                          type: integer
+                        warehouse_id:
+                          type: integer
+                        lot:
+                          type: object
+                          properties:
+                            id:
+                              type: integer
+                            item_id:
+                              type: integer
+                            lot_number:
+                              type: string
+                            expiry_date:
+                              type: string
+                          required:
+                          - id
+                          - item_id
+                          - lot_number
+                          - expiry_date
+                        transfer_id:
+                          type: string
+                        reason:
+                          type: 'null'
+                        user_id:
+                          type: integer
+                        created_at:
+                          type: string
+                      required:
+                      - id
+                      - kind
+                      - quantity
+                      - warehouse_id
+                      - lot
+                      - transfer_id
+                      - reason
+                      - user_id
+                      - created_at
+                required:
+                - movements
+        '422':
+          description: answers 422 when both warehouses are the same
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: object
+                    properties:
+                      code:
+                        type: string
+                      message:
+                        type: string
+                    required:
+                    - code
+                    - message
+                required:
+                - error
+  "/api/v1/warehouses":
+    get:
+      summary: index
+      tags:
+      - Api::V1::Warehouse
+      responses:
+        '200':
+          description: lists the warehouses ordered by code
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  warehouses:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id:
+                          type: integer
+                        code:
+                          type: string
+                        name:
+                          type: string
+                      required:
+                      - id
+                      - code
+                      - name
+                required:
+                - warehouses
+        '401':
+          description: rejects a revoked token
+          headers:
+            WWW-Authenticate:
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: object
+                    properties:
+                      code:
+                        type: string
+                      message:
+                        type: string
+                    required:
+                    - code
+                    - message
+                required:
+                - error
+components:
+  securitySchemes:
+    ApiToken:
+      description: A token created on the API tokens page
+      type: http
+      scheme: bearer
+security:
+- ApiToken: []
