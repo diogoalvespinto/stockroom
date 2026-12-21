@@ -149,7 +149,12 @@ than joining first.
 - **Hotwire**: filters are plain GET forms targeting a Turbo Frame, with a ten-line Stimulus
   controller that submits on change. They still work without JavaScript.
 - **API tokens** are random 32-character strings stored as SHA-256 digests. The plain token is
-  shown once.
+  shown once. Revoking one sets `revoked_at` instead of deleting it, so the list keeps a record
+  of every token and when it stopped working.
+- **Limits**: one movement holds at most 1,000,000 units, and reasons, lot numbers and token
+  names have a maximum length, in the service, the model and a check constraint. The ledger's
+  constraints are added `NOT VALID`: rows that predate them can never be corrected, so only new
+  rows are checked.
 
 ## Running it
 
@@ -167,10 +172,18 @@ items below their reorder level.
 
 ## API
 
-Create a token for a user. It is printed once:
+Create a token on the **API tokens** page, or from the command line. Either way the token is
+shown once:
 
 ```bash
 bin/rails api_tokens:create EMAIL=demo@example.com NAME=laptop
+```
+
+The full description is in [`doc/openapi.yaml`](doc/openapi.yaml) (OpenAPI 3.2). It is generated
+from the request specs, and CI fails when it no longer matches them:
+
+```bash
+OPENAPI=1 bin/rspec spec/requests/api --order defined
 ```
 
 ```bash
@@ -214,6 +227,7 @@ Every error has the same shape:
 | `401` | a missing or unknown token |
 | `404` | an unknown record or path |
 | `422` | a business-rule or validation failure, or a reused idempotency key |
+| `500` | an unexpected failure, still in the same JSON shape |
 
 ## Testing strategy
 
@@ -227,11 +241,11 @@ SHOW_BROWSER=1 bin/rspec spec/system   # watch the browser specs in a visible Ch
 
 | Layer | Examples | What it proves |
 | --- | --- | --- |
-| Models | 72 | validations and associations (shoulda-matchers), plus the database constraints and the append-only trigger with validations bypassed |
-| Services | 50 | every business rule: FEFO, expiry, atomic transfers and idempotency, with two thread-based concurrency specs |
-| Requests | 52 | the API contract, authentication, the error format and idempotent replays, plus the sign-in and password reset flows |
-| System | 19 | UI flows with `rack_test`; Turbo Frames and Stimulus in headless Chrome |
-| Reports, forms, jobs, mailers and others | 49 | query objects, form objects, the daily job, emails, `recurring.yml`, seeds and the rake task |
+| Models | 81 | validations and associations (shoulda-matchers), plus the database constraints and the append-only trigger with validations bypassed |
+| Services | 53 | every business rule: FEFO, expiry, atomic transfers and idempotency, with two thread-based concurrency specs |
+| Requests | 60 | the API contract, authentication, the error format and idempotent replays, plus the sign-in and password reset flows |
+| System | 23 | UI flows with `rack_test`; Turbo Frames and Stimulus in headless Chrome |
+| Reports, forms, jobs, mailers and others | 50 | query objects, form objects, the daily job, emails, `recurring.yml`, seeds and the rake task |
 
 Principles followed:
 
@@ -282,6 +296,4 @@ The decisions we discussed:
 
 - **Finer locks.** `pg_advisory_xact_lock` on (warehouse, lot) would let issues of the same item
   in different warehouses run in parallel, if contention ever showed up.
-- **Manage API tokens in the UI**, with revocation and last-used dates (already recorded).
-- **An OpenAPI description** generated from the request specs.
 - **Roles**: today every signed-in user can do everything.
