@@ -153,7 +153,7 @@ than joining first.
 
 ## Running it
 
-Requirements: Ruby 4.0.9 (see `.ruby-version`), Docker, and Google Chrome for the browser specs.
+Requirements: Ruby 4.0.10 (see `.ruby-version`), Docker, and Google Chrome for the browser specs.
 
 ```bash
 docker compose up -d   # PostgreSQL 18 on localhost:5433
