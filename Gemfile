@@ -59,5 +59,5 @@ group :test do
   gem "capybara", "~> 3.40"
   gem "selenium-webdriver", "~> 4.51"
 
-  gem "simplecov", "~> 1.3", require: false
+  gem "simplecov", "~> 1.4", require: false
 end
