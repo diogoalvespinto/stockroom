@@ -133,6 +133,10 @@ h1 {
   border-radius: 0.375rem;
 }
 
+.form + turbo-frame > * {
+  margin-top: 1rem;
+}
+
 .field-row {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));

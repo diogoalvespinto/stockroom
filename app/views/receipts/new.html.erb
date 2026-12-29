@@ -4,7 +4,7 @@
   <h1>Receive goods</h1>
 
   <%= form_with model: @receipt, url: receipts_path, class: "form" do |form| %>
-    <%= render "shared/form_errors", form: form %>
+    <%= render "shared/form_errors", record: form.object %>
 
     <div class="field-row">
       <div class="field">

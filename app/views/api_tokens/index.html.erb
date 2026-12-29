@@ -12,7 +12,7 @@
   <% end %>
 
   <%= form_with model: @api_token.token ? ApiToken.new : @api_token, url: api_tokens_path, class: "form form-inline", data: { turbo: false } do |form| %>
-    <%= render "shared/form_errors", form: form %>
+    <%= render "shared/form_errors", record: form.object %>
 
     <div class="field">
       <%= form.label :name %>

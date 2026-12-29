@@ -2,34 +2,53 @@
 
 <section class="card">
   <h1>Issue goods</h1>
-  <p>Stock is taken from the lots that expire first. Expired lots are never issued.</p>
+  <p>Stock is taken from the lots that expire first. Expired lots are never issued, so they do not count here.</p>
 
-  <%= form_with model: @issue, url: issues_path, class: "form" do |form| %>
-    <%= render "shared/form_errors", form: form %>
-
-    <div class="field-row">
-      <div class="field">
-        <%= form.label :item_id, "Item" %>
-        <%= form.collection_select :item_id, @items, :id, ->(item) { "#{item.sku} · #{item.name}" },
-              { prompt: "Choose an item" }, required: true %>
-      </div>
-
-      <div class="field">
-        <%= form.label :warehouse_id, "Warehouse" %>
-        <%= form.collection_select :warehouse_id, @warehouses, :id, :name, { prompt: "Choose a warehouse" }, required: true %>
-      </div>
-
-      <div class="field">
-        <%= form.label :quantity %>
-        <%= form.number_field :quantity, min: 1, max: Stock::Operation::MAX_QUANTITY, step: 1, required: true %>
-      </div>
-    </div>
-
+  <%= form_with url: new_issue_path, method: :get, class: "form", data: { controller: "auto-submit", turbo_frame: "issue", turbo_action: "replace" } do |form| %>
     <div class="field">
-      <%= form.label :reason, "Reason (optional)" %>
-      <%= form.text_field :reason, maxlength: 500 %>
+      <%= form.label :item_id, "Item" %>
+      <%= form.collection_select :item_id, @items, :id, ->(item) { "#{item.sku} · #{item.name}" },
+            { prompt: "Choose an item", selected: @item&.id }, required: true, data: { action: "auto-submit#submit" } %>
     </div>
+    <%= form.submit "Choose", name: nil, class: "button", data: { auto_submit_target: "button" } %>
+  <% end %>
 
-    <%= form.submit "Issue", class: "button" %>
+  <%= turbo_frame_tag "issue" do %>
+    <%= render "shared/form_errors", record: @issue %>
+
+    <% if @warehouses.any? %>
+      <%= form_with model: @issue, url: issues_path, class: "form",
+            data: { controller: "quantity-limit", quantity_limit_most_value: Stock::Operation::MAX_QUANTITY, turbo_frame: "_top" } do |form| %>
+        <%= form.hidden_field :item_id %>
+
+        <div class="field-row">
+          <div class="field">
+            <%= form.label :warehouse_id, "Warehouse" %>
+            <%= form.select :warehouse_id,
+                  @warehouses.map { |warehouse|
+                    [ "#{warehouse.name} (#{warehouse.usable_quantity} #{@item.unit_of_measure})", warehouse.id,
+                      { data: { stock: warehouse.usable_quantity } } ]
+                  },
+                  { prompt: "Choose a warehouse" }, required: true,
+                  data: { quantity_limit_target: "warehouse", action: "quantity-limit#update" } %>
+          </div>
+
+          <div class="field">
+            <%= form.label :quantity %>
+            <%= form.number_field :quantity, min: 1, max: Stock::Operation::MAX_QUANTITY, step: 1, required: true,
+                  data: { quantity_limit_target: "quantity" } %>
+          </div>
+        </div>
+
+        <div class="field">
+          <%= form.label :reason, "Reason (optional)" %>
+          <%= form.text_field :reason, maxlength: 500 %>
+        </div>
+
+        <%= form.submit "Issue", class: "button" %>
+      <% end %>
+    <% elsif @item %>
+      <p class="empty"><%= @item.sku %> has no usable stock.</p>
+    <% end %>
   <% end %>
 </section>

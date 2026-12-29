@@ -168,6 +168,9 @@ balance, and the first place to look if the ledger outgrows it.
   both the UI and the API.
 - **Hotwire**: filters are plain GET forms targeting a Turbo Frame, with a ten-line Stimulus
   controller that submits on change. They still work without JavaScript.
+- **The issue form** only offers items with usable stock, then the warehouses that hold the chosen
+  item, each with its quantity, which also caps the quantity field. That is a convenience: the
+  service still decides, under the lot locks, because stock can change after the page loads.
 - **API tokens** are random 32-character strings stored as SHA-256 digests. The plain token is
   shown once, and the last use is recorded at most once a minute, so reads do not become
   writes. Revoking one sets `revoked_at` instead of deleting it, so the list keeps a record
@@ -272,10 +275,10 @@ SHOW_BROWSER=1 bin/rspec spec/system   # watch the browser specs in a visible Ch
 
 | Layer | Examples | What it proves |
 | --- | --- | --- |
-| Models | 86 | validations and associations (shoulda-matchers), plus the database constraints and the append-only trigger with validations bypassed |
+| Models | 89 | validations and associations (shoulda-matchers), plus the database constraints and the append-only trigger with validations bypassed |
 | Services | 62 | every business rule: FEFO, expiry, atomic transfers and idempotency, with three thread-based concurrency specs |
 | Requests | 87 | the API contract, authentication, rate limits, paging, malformed input, the error format and idempotent replays, plus the sign-in and password reset flows |
-| System | 24 | UI flows with `rack_test`; Turbo Frames and Stimulus in headless Chrome |
+| System | 27 | UI flows with `rack_test`; Turbo Frames and Stimulus in headless Chrome |
 | Reports, forms, jobs, mailers and others | 56 | query objects, form objects, the daily job, emails, `recurring.yml`, seeds and the rake task |
 
 Principles followed:
@@ -327,6 +330,6 @@ The decisions we discussed:
 
 - **Finer locks.** `pg_advisory_xact_lock` on (warehouse, lot) would let issues of the same item
   in different warehouses run in parallel, if contention ever showed up.
-- **Item search**: the receive and issue forms list every item in a dropdown, which stops being
+- **Item search**: the receive form lists every item in a dropdown, and the issue form every item in stock, which stops being
   practical at a few thousand items.
 - **Roles**: today every signed-in user can do everything.

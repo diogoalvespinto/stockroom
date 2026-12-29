@@ -6,4 +6,6 @@ class Item < ApplicationRecord
   validates :sku, presence: true, uniqueness: true
   validates :name, :unit_of_measure, presence: true
   validates :reorder_level, numericality: { only_integer: true, greater_than_or_equal_to: 0 }
+
+  scope :with_usable_stock, ->(on: Date.current) { where(id: Lot.usable_on(on).in_stock.select(:item_id)) }
 end
