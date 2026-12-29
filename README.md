@@ -136,6 +136,26 @@ The shape of the query mattered as much as the kind of pagination: summing the m
 a subquery before joining warehouses, lots and items made the offset query five times faster
 than joining first.
 
+### At five million movements
+
+The same code was measured again with 5 million movements over 100,000 lots, 5,000 items and
+10 warehouses (200,000 lot and warehouse pairs in stock):
+
+| | Time | Grows with |
+| --- | --- | --- |
+| Issue goods (FEFO, lock and insert) | 3 ms | the item's lots |
+| API: stock, items or expiring lots, any page | 1–5 ms | nothing: an index gives the starting point |
+| Daily expiry job, finding the lots | 25 ms | the lots that expire in the window |
+| UI: expiring lots, 30 days | 85 ms | the lots that expire in the window |
+| UI: stock in one warehouse | 60 ms | the warehouse's movements |
+| UI: items below reorder level | 255 ms | the ledger |
+| UI: stock in every warehouse | 570 ms, 870 ms on page 400 | the ledger |
+
+The expiring lots API used to load every lot in the window, 1.2 s for a year. It now walks an
+index on `(expiry_date, id)` and sums each lot in a `LATERAL` join, so it stops as soon as the
+page is full. Two pages still sum the whole ledger. That is the price of having no stored
+balance, and the first place to look if the ledger outgrows it.
+
 ### Other choices
 
 - **Service objects** (`Stock::Receive`, `Issue`, `Transfer`, `Adjust`) hold the business rules,
@@ -149,12 +169,18 @@ than joining first.
 - **Hotwire**: filters are plain GET forms targeting a Turbo Frame, with a ten-line Stimulus
   controller that submits on change. They still work without JavaScript.
 - **API tokens** are random 32-character strings stored as SHA-256 digests. The plain token is
-  shown once. Revoking one sets `revoked_at` instead of deleting it, so the list keeps a record
+  shown once, and the last use is recorded at most once a minute, so reads do not become
+  writes. Revoking one sets `revoked_at` instead of deleting it, so the list keeps a record
   of every token and when it stopped working.
 - **Limits**: one movement holds at most 1,000,000 units, and reasons, lot numbers and token
   names have a maximum length, in the service, the model and a check constraint. The ledger's
   constraints are added `NOT VALID`: rows that predate them can never be corrected, so only new
   rows are checked.
+- **Rate limits**: 600 API requests per minute for each token, and 10 sign-in or password reset
+  attempts in 3 minutes for each address.
+- **Sessions** last 30 days on the server, not only in the cookie. Resetting a password ends them all.
+- **Strict input**: a quantity of `010` is ten, not eight in octal, and an expiry date must be
+  `YYYY-MM-DD`, because `03/04/2027` means two different days depending on who reads it.
 - **Content Security Policy**: scripts and styles load only from the app or carry a nonce that
   changes on every response, so an injected `<script>` would not run even if escaping failed.
 
@@ -171,6 +197,8 @@ Open http://localhost:3000 and sign in as `demo@example.com` with the password `
 The seeds go through the stock services, so the demo data obeys the same rules: one issue
 split across two lots, a transfer, an adjustment, an expired lot, lots about to expire and
 items below their reorder level.
+
+In production, set `APP_HOST` to the public host name: requests for any other host are refused.
 
 ## API
 
@@ -201,10 +229,10 @@ curl -X POST localhost:3000/api/v1/issues \
 | Method | Path | Notes |
 | --- | --- | --- |
 | GET | `/api/v1/warehouses` | |
-| GET | `/api/v1/items` | |
-| GET | `/api/v1/items/:item_id/lots` | in FEFO order |
-| GET | `/api/v1/stock` | `?warehouse_id=` optional; 50 rows per page, `?after=` takes the `next_cursor` of the previous page |
-| GET | `/api/v1/reports/expiring_lots` | `?days=` from 1 to 365, default 30 |
+| GET | `/api/v1/items` | by SKU, 100 per page |
+| GET | `/api/v1/items/:item_id/lots` | in FEFO order, 100 per page |
+| GET | `/api/v1/stock` | by warehouse and lot id, 50 per page; `?warehouse_id=` optional |
+| GET | `/api/v1/reports/expiring_lots` | soonest first, 50 per page; `?days=` from 1 to 365, default 30 |
 | GET | `/api/v1/reports/below_reorder_level` | |
 | POST | `/api/v1/receipts` | `item_id, warehouse_id, lot_number, expiry_date, quantity` |
 | POST | `/api/v1/issues` | `item_id, warehouse_id, quantity, reason` |
@@ -213,8 +241,8 @@ curl -X POST localhost:3000/api/v1/issues \
 
 Every `POST` requires `Idempotency-Key` and answers `201` with `{ "movements": [...] }`.
 
-`GET /api/v1/stock` answers `{ "stock": [...], "next_cursor": "..." }`, ordered by warehouse and
-lot id. `next_cursor` is `null` on the last page.
+The paged lists answer with a `next_cursor`, for example `{ "stock": [...], "next_cursor": "..." }`.
+Send it back as `?after=` to get the next page. It is `null` on the last one.
 
 Every error has the same shape:
 
@@ -225,10 +253,11 @@ Every error has the same shape:
 
 | Status | When |
 | --- | --- |
-| `400` | malformed JSON, a missing field, an invalid `Idempotency-Key` or an unknown cursor |
-| `401` | a missing or unknown token |
+| `400` | malformed JSON, a missing or malformed field, an invalid `Idempotency-Key` or an unknown cursor |
+| `401` | a missing, unknown or revoked token |
 | `404` | an unknown record or path |
 | `422` | a business-rule or validation failure, or a reused idempotency key |
+| `429` | more than 600 requests in a minute with the same token; `Retry-After` says when to try again |
 | `500` | an unexpected failure, still in the same JSON shape |
 
 ## Testing strategy
@@ -243,11 +272,11 @@ SHOW_BROWSER=1 bin/rspec spec/system   # watch the browser specs in a visible Ch
 
 | Layer | Examples | What it proves |
 | --- | --- | --- |
-| Models | 81 | validations and associations (shoulda-matchers), plus the database constraints and the append-only trigger with validations bypassed |
-| Services | 53 | every business rule: FEFO, expiry, atomic transfers and idempotency, with two thread-based concurrency specs |
-| Requests | 62 | the API contract, authentication, the error format and idempotent replays, plus the sign-in and password reset flows |
-| System | 23 | UI flows with `rack_test`; Turbo Frames and Stimulus in headless Chrome |
-| Reports, forms, jobs, mailers and others | 50 | query objects, form objects, the daily job, emails, `recurring.yml`, seeds and the rake task |
+| Models | 86 | validations and associations (shoulda-matchers), plus the database constraints and the append-only trigger with validations bypassed |
+| Services | 62 | every business rule: FEFO, expiry, atomic transfers and idempotency, with three thread-based concurrency specs |
+| Requests | 87 | the API contract, authentication, rate limits, paging, malformed input, the error format and idempotent replays, plus the sign-in and password reset flows |
+| System | 24 | UI flows with `rack_test`; Turbo Frames and Stimulus in headless Chrome |
+| Reports, forms, jobs, mailers and others | 56 | query objects, form objects, the daily job, emails, `recurring.yml`, seeds and the rake task |
 
 Principles followed:
 
@@ -265,7 +294,7 @@ Principles followed:
 - **Flaky specs are diagnosed, not retried.** Chrome's password manager was wiping fields
   typed into the sign-in form. The fix (incognito mode) is explained in the commit that made it.
 
-**Coverage**: 100% of lines and 97% of branches at the time of writing. CI fails below 95% of
+**Coverage**: 100% of lines and 99% of branches at the time of writing. CI fails below 95% of
 lines or 90% of branches. Line coverage only says a line ran, which is why branches are
 measured and the threshold is a floor rather than a target.
 
@@ -298,4 +327,6 @@ The decisions we discussed:
 
 - **Finer locks.** `pg_advisory_xact_lock` on (warehouse, lot) would let issues of the same item
   in different warehouses run in parallel, if contention ever showed up.
+- **Item search**: the receive and issue forms list every item in a dropdown, which stops being
+  practical at a few thousand items.
 - **Roles**: today every signed-in user can do everything.
