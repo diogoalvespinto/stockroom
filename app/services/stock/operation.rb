@@ -8,7 +8,8 @@ module Stock
 
     private
       def whole_number(value)
-        Integer(value.to_s, exception: false)
+        digits = value.to_s.strip
+        digits.to_i if digits.match?(/\A[+-]?\d+\z/)
       end
 
       def positive_quantity(value)
