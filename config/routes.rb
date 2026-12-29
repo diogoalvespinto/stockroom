@@ -1,6 +1,6 @@
 Rails.application.routes.draw do
-  resource :session
-  resources :passwords, param: :token
+  resource :session, only: %i[new create destroy]
+  resources :passwords, only: %i[new create edit update], param: :token
   root "stock#index"
   resources :receipts, only: %i[new create]
   resources :issues, only: %i[new create]

@@ -63,7 +63,20 @@ RSpec.describe "passwords", type: :request do
         put password_path(token), params: { password: "new-password", password_confirmation: "other" }
 
         expect(response).to redirect_to(edit_password_path(token))
+        expect(flash[:alert]).to eq("Password confirmation doesn't match Password")
         expect(user.reload.authenticate("password")).to eq(user)
+      end
+    end
+
+    [ "", "short" ].each do |password|
+      it "refuses #{password.inspect} and keeps the old password and sessions" do
+        create(:session, user: user)
+
+        put password_path(token), params: { password: password, password_confirmation: password }
+
+        expect(response).to redirect_to(edit_password_path(token))
+        expect(user.reload.authenticate("password")).to eq(user)
+        expect(user.sessions.count).to eq(1)
       end
     end
   end

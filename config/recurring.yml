@@ -19,3 +19,6 @@ production:
   purge_idempotency_keys:
     class: PurgeIdempotencyKeysJob
     schedule: every hour at minute 30
+  purge_expired_sessions:
+    class: PurgeExpiredSessionsJob
+    schedule: every day at 4am
