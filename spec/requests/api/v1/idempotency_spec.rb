@@ -39,6 +39,16 @@ RSpec.describe "api idempotency", type: :request do
     expect(error_code).to eq("idempotency_key_reused")
   end
 
+  it "rejects a key reused with different values in the query string", openapi: false do
+    headers = api_headers(token, idempotency_key: "issue-1")
+    post api_v1_issues_path(body), headers: headers
+    expect(response).to have_http_status(:created)
+
+    post api_v1_issues_path(body.merge(quantity: 5)), headers: headers
+
+    expect(error_code).to eq("idempotency_key_reused")
+  end
+
   it "keeps keys separate per user" do
     issue
 

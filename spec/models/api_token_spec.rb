@@ -34,6 +34,31 @@ RSpec.describe ApiToken, type: :model do
       expect(described_class.authenticate("not-a-token")).to be_nil
     end
 
+    it "does not write to the database again within a minute of the last use" do
+      last_used_at = 30.seconds.ago.round
+      api_token.update!(last_used_at: last_used_at)
+
+      described_class.authenticate(api_token.token)
+
+      expect(api_token.reload.last_used_at).to eq(last_used_at)
+    end
+
+    it "updates the last use once a minute has passed" do
+      api_token.update!(last_used_at: 61.seconds.ago)
+
+      freeze_time do
+        described_class.authenticate(api_token.token)
+
+        expect(api_token.reload.last_used_at).to eq(Time.current)
+      end
+    end
+
+    it "rejects a revoked token" do
+      api_token.revoke
+
+      expect(described_class.authenticate(api_token.token)).to be_nil
+    end
+
     it "rejects a blank token" do
       expect(described_class.authenticate("")).to be_nil
     end

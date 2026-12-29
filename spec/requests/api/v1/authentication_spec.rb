@@ -26,6 +26,14 @@ RSpec.describe "api authentication", type: :request do
   end
 
   it "rejects a revoked token" do
+    api_token.revoke
+
+    get api_v1_warehouses_path, headers: api_headers(api_token.token)
+
+    expect(response).to have_http_status(:unauthorized)
+  end
+
+  it "rejects a deleted token", openapi: false do
     token = api_token.token
     api_token.destroy
 

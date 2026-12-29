@@ -1,6 +1,8 @@
 class ApiToken < ApplicationRecord
   belongs_to :user
 
+  LAST_USED_PRECISION = 1.minute
+
   attr_reader :token
 
   validates :name, presence: true, length: { maximum: 100 }
@@ -16,7 +18,11 @@ class ApiToken < ApplicationRecord
   def self.authenticate(token)
     return if token.blank?
 
-    active.find_by(token_digest: digest(token))&.tap { |api_token| api_token.touch(:last_used_at) }
+    active.find_by(token_digest: digest(token))&.tap(&:record_use)
+  end
+
+  def record_use
+    touch(:last_used_at) unless last_used_at&.after?(LAST_USED_PRECISION.ago)
   end
 
   def revoke

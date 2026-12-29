@@ -3,7 +3,13 @@ module Api
     class BaseController < ActionController::API
       include ActionController::HttpAuthentication::Token::ControllerMethods
 
+      REQUESTS_PER_MINUTE = 600
+
+      wrap_parameters false
+
       before_action :authenticate
+      rate_limit to: REQUESTS_PER_MINUTE, within: 1.minute, by: -> { api_token.id }, with: :too_many_requests, scope: "api"
+      before_action :require_plain_params
 
       rescue_from StandardError do |error|
         Rails.error.report(error, handled: true)
@@ -45,14 +51,26 @@ module Api
       end
 
       private
-        attr_reader :current_user
+        attr_reader :api_token
+
+        delegate :user, to: :api_token, prefix: :current
 
         def authenticate
-          @current_user = authenticate_with_http_token { |token, _options| ApiToken.authenticate(token)&.user }
-          return if @current_user
+          @api_token = authenticate_with_http_token { |token, _options| ApiToken.authenticate(token) }
+          return if @api_token
 
           response.headers["WWW-Authenticate"] = 'Bearer realm="Stockroom"'
           render_error :unauthorized, "unauthorized", "A valid API token is required"
+        end
+
+        def too_many_requests
+          response.headers["Retry-After"] = "60"
+          render_error :too_many_requests, "rate_limited", "At most #{REQUESTS_PER_MINUTE} requests per minute are allowed"
+        end
+
+        def require_plain_params
+          name, = params.to_unsafe_h.find { |_, value| value.is_a?(Enumerable) || value.to_s.include?("\0") }
+          render_error :bad_request, "invalid_parameter", "#{name} must be a single value without null characters" if name
         end
 
         def create_movements
@@ -64,9 +82,9 @@ module Api
 
         def idempotently(&operation)
           key = request.headers["Idempotency-Key"].to_s
-          unless key.length.between?(1, 255)
+          unless key.match?(/\A[ -~]{1,255}\z/n)
             return render_error :bad_request, "invalid_idempotency_key",
-              "The Idempotency-Key header must be between 1 and 255 characters"
+              "The Idempotency-Key header must be between 1 and 255 printable ASCII characters"
           end
 
           result = IdempotentRequest.new(user: current_user, key: key, fingerprint: request_fingerprint).call(&operation)
@@ -75,7 +93,7 @@ module Api
         end
 
         def request_fingerprint
-          OpenSSL::Digest::SHA256.hexdigest([ request.method, request.path, request.raw_post ].join("\n"))
+          OpenSSL::Digest::SHA256.hexdigest([ request.method, request.fullpath, request.raw_post ].join("\n"))
         end
 
         def render_error(status, code, message, details: nil)
