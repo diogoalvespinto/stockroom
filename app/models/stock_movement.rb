@@ -22,6 +22,13 @@ class StockMovement < ApplicationRecord
   validates :transfer_id, presence: true, if: -> { transfer_out? || transfer_in? }
   validates :transfer_id, absence: true, unless: -> { transfer_out? || transfer_in? }
 
+  def self.on_hand_in_lot
+    where("stock_movements.lot_id = lots.id")
+      .group(:warehouse_id)
+      .having("SUM(stock_movements.quantity) > 0")
+      .select(:warehouse_id, "SUM(stock_movements.quantity) AS quantity")
+  end
+
   def self.balance(warehouse:, lot:)
     where(warehouse: warehouse, lot: lot).sum(:quantity)
   end

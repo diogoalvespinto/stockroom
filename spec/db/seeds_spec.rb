@@ -19,9 +19,9 @@ RSpec.describe "db/seeds.rb" do
   it "covers every report with something to show" do
     seed
 
-    expect(ExpiringLotsReport.new.rows.map { |row| row.lot.lot_number }).to include("SAL-2504", "MSK-2503")
+    expect(ExpiringLotsReport.new.page(1).rows.map { |row| row.lot.lot_number }).to include("SAL-2504", "MSK-2503")
     expect(BelowReorderLevelReport.new.rows.map { |row| row.item.sku }).to include("MSK-200", "THR-001")
-    expect(StockOnHandReport.new.rows.map(&:lot)).to include(an_object_having_attributes(lot_number: "MSK-2410"))
+    expect(StockOnHandReport.new.page(1).rows.map(&:lot)).to include(an_object_having_attributes(lot_number: "MSK-2410"))
   end
 
   it "can run again without duplicating anything" do

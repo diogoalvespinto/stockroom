@@ -13,9 +13,8 @@
   <% end %>
 </div>
 
-<%= turbo_frame_tag "expiring" do %>
-  <% rows = @report.rows %>
-  <% if rows.empty? %>
+<%= turbo_frame_tag "expiring", data: { turbo_action: "advance" } do %>
+  <% if @page.rows.empty? %>
     <p class="empty">No lots in stock expire within <%= @report.within_days %> days.</p>
   <% else %>
     <table class="table">
@@ -29,7 +28,7 @@
         </tr>
       </thead>
       <tbody>
-        <% rows.each do |row| %>
+        <% @page.rows.each do |row| %>
           <% days_left = @report.days_left(row.lot) %>
           <tr>
             <td>
@@ -45,4 +44,6 @@
       </tbody>
     </table>
   <% end %>
+
+  <%= render "shared/pagination", page: @page, path: ->(number) { expiring_report_path(days: @report.within_days, page: number) } %>
 <% end %>

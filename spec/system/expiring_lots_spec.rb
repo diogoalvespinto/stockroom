@@ -33,6 +33,17 @@ RSpec.describe "Expiring lots report", type: :system do
     expect(page).to have_css("h1[data-untouched=yes]")
   end
 
+  it "pages through a long list" do
+    stub_const("StockOnHandReport::PER_PAGE", 1)
+    visit expiring_report_path(days: 30)
+    expect(page).to have_no_text("NEXT-MONTH")
+
+    click_link "2"
+
+    expect(page).to have_css("tr", text: "NEXT-MONTH")
+    expect(page).to have_current_path(expiring_report_path(days: 30, page: 2))
+  end
+
   it "falls back to 30 days for a window it does not offer" do
     visit expiring_report_path(days: 1000)
 

@@ -296,7 +296,7 @@ paths:
       - Api::V1::Item
       responses:
         '200':
-          description: lists the items ordered by sku
+          description: walks the items by sku with the next_cursor of each page
           content:
             application/json:
               schema:
@@ -323,14 +323,50 @@ paths:
                       - name
                       - unit_of_measure
                       - reorder_level
+                  next_cursor:
+                    type:
+                    - string
+                    - 'null'
                 required:
                 - items
+                - next_cursor
+        '429':
+          description: refuses a token that goes over the limit, on every endpoint,
+            and says when to retry
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: object
+                    properties:
+                      code:
+                        type: string
+                      message:
+                        type: string
+                    required:
+                    - code
+                    - message
+                required:
+                - error
+      parameters:
+      - name: after
+        in: query
+        required: false
+        schema:
+          type: string
   "/api/v1/items/{item_id}/lots":
     get:
       summary: index
       tags:
       - Api::V1::Lot
       parameters:
+      - name: after
+        in: query
+        required: false
+        schema:
+          type: string
       - name: item_id
         in: path
         required: true
@@ -356,14 +392,40 @@ paths:
                         lot_number:
                           type: string
                         expiry_date:
-                          type: string
+                          type:
+                          - string
+                          - 'null'
                       required:
                       - id
                       - item_id
                       - lot_number
                       - expiry_date
+                  next_cursor:
+                    type:
+                    - string
+                    - 'null'
                 required:
                 - lots
+                - next_cursor
+        '400':
+          description: refuses a cursor from another item's lots
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: object
+                    properties:
+                      code:
+                        type: string
+                      message:
+                        type: string
+                    required:
+                    - code
+                    - message
+                required:
+                - error
         '404':
           description: answers 404 for an unknown item
           content:
@@ -602,6 +664,11 @@ paths:
       tags:
       - Api::V1::Report
       parameters:
+      - name: after
+        in: query
+        required: false
+        schema:
+          type: string
       - name: days
         in: query
         required: false
@@ -654,9 +721,14 @@ paths:
                       - lot
                       - quantity
                       - days_left
+                  next_cursor:
+                    type:
+                    - string
+                    - 'null'
                 required:
                 - within_days
                 - lots
+                - next_cursor
         '400':
           description: rejects a window that is not between 1 and 365 days
           content:

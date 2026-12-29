@@ -8,6 +8,9 @@ class StockOnHandReport
     end
   end
 
+  BY_LOCATION = [ "warehouses.code", "items.sku", "lots.expiry_date ASC NULLS LAST", "lots.id" ].freeze
+  BY_EXPIRY = [ "lots.expiry_date ASC NULLS LAST", "warehouses.code", "items.sku", "lots.id" ].freeze
+
   Page = Data.define(:rows, :number, :total_pages) do
     def last?
       number >= total_pages
@@ -34,13 +37,23 @@ class StockOnHandReport
     end
   end
 
-  def initialize(warehouse: nil, lots: nil)
-    @warehouse = warehouse
-    @lots = lots
+  def self.build(sums)
+    warehouses = Warehouse.where(id: sums.map(&:first)).index_by(&:id)
+    lots = Lot.includes(:item).where(id: sums.map(&:second)).index_by(&:id)
+
+    sums.map do |warehouse_id, lot_id, quantity, *|
+      Row.new(warehouse: warehouses.fetch(warehouse_id), lot: lots.fetch(lot_id), quantity: quantity)
+    end
   end
 
-  def rows
-    build(sums(in_display_order))
+  def self.cursor_page(sums, per:)
+    CursorPage.new(rows: build(sums.first(per)), last: sums.size <= per)
+  end
+
+  def initialize(warehouse: nil, lots: nil, order: BY_LOCATION)
+    @warehouse = warehouse
+    @lots = lots
+    @order = order
   end
 
   def page(number, per: PER_PAGE)
@@ -48,15 +61,14 @@ class StockOnHandReport
     found = sums(in_display_order.limit(per).offset((number - 1) * per), Arel.sql("COUNT(*) OVER ()"))
     total = found.first&.last || count
 
-    Page.new(rows: build(found), number: number, total_pages: total.fdiv(per).ceil)
+    Page.new(rows: self.class.build(found), number: number, total_pages: total.fdiv(per).ceil)
   end
 
   def after(position, per: PER_PAGE)
     scope = balances.order(:warehouse_id, :lot_id).limit(per + 1)
     scope = scope.where("(stock_movements.warehouse_id, stock_movements.lot_id) > (?, ?)", *position) if position
-    found = build(scope.pluck(:warehouse_id, :lot_id, "SUM(quantity)"))
 
-    CursorPage.new(rows: found.first(per), last: found.size <= per)
+    self.class.cursor_page(scope.pluck(:warehouse_id, :lot_id, "SUM(quantity)"), per: per)
   end
 
   private
@@ -71,8 +83,7 @@ class StockOnHandReport
       StockMovement
         .from(balances.select(:warehouse_id, :lot_id, "SUM(quantity) AS quantity"), :stock_movements)
         .joins(:warehouse, lot: :item)
-        .order("warehouses.code", "items.sku")
-        .merge(Lot.fefo)
+        .order(*@order)
     end
 
     def sums(scope, *extra)
@@ -81,14 +92,5 @@ class StockOnHandReport
 
     def count
       StockMovement.from(balances.select(:warehouse_id, :lot_id), :stock_movements).count
-    end
-
-    def build(sums)
-      warehouses = Warehouse.where(id: sums.map(&:first)).index_by(&:id)
-      lots = Lot.includes(:item).where(id: sums.map(&:second)).index_by(&:id)
-
-      sums.map do |warehouse_id, lot_id, quantity, *|
-        Row.new(warehouse: warehouses.fetch(warehouse_id), lot: lots.fetch(lot_id), quantity: quantity)
-      end
     end
 end

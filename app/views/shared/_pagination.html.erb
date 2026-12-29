@@ -1,0 +1,13 @@
+<% if page.total_pages > 1 %>
+  <nav class="pagination" aria-label="Pages">
+    <% page.window.each do |item| %>
+      <% if item == :gap %>
+        <span class="gap">…</span>
+      <% elsif item == page.number %>
+        <span aria-current="page"><%= item %></span>
+      <% else %>
+        <%= link_to item, path.call(item) %>
+      <% end %>
+    <% end %>
+  </nav>
+<% end %>

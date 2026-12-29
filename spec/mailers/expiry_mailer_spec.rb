@@ -8,7 +8,7 @@ RSpec.describe ExpiryMailer, type: :mailer do
     let(:sooner) { create(:lot, item: item, lot_number: "G-1", expiry_date: Date.new(2026, 11, 2)) }
 
     it "lists the lots, soonest first, and links to the report" do
-      mail = described_class.with(user: user, lots: [ later, sooner ]).expiring_soon
+      mail = described_class.with(user: user, lot_ids: [ later.id, sooner.id ], total: 2).expiring_soon
 
       expect(mail.to).to eq([ user.email_address ])
       expect(mail.subject).to eq("2 lots expire within 30 days")
@@ -16,8 +16,16 @@ RSpec.describe ExpiryMailer, type: :mailer do
       expect(mail.html_part.body.decoded).to include("http://example.com/reports/expiring")
     end
 
+    it "says how many lots it leaves out" do
+      mail = described_class.with(user: user, lot_ids: [ sooner.id ], total: 8).expiring_soon
+
+      expect(mail.subject).to eq("8 lots expire within 30 days")
+      expect(mail.text_part.body.decoded).to include("And 7 more.")
+      expect(mail.html_part.body.decoded).to include("And 7 more.")
+    end
+
     it "uses the singular for one lot" do
-      mail = described_class.with(user: user, lots: [ sooner ]).expiring_soon
+      mail = described_class.with(user: user, lot_ids: [ sooner.id ], total: 1).expiring_soon
 
       expect(mail.subject).to eq("1 lot expires within 30 days")
     end

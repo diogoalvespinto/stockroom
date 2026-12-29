@@ -6,4 +6,8 @@
   <% end %>
 </ul>
 
+<% if @total > @lots.size %>
+  <p>And <%= @total - @lots.size %> more.</p>
+<% end %>
+
 <p><%= link_to "See where they are", expiring_report_url %></p>

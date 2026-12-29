@@ -9,6 +9,11 @@ class Lot < ApplicationRecord
   scope :usable_on, ->(date) { where(expiry_date: nil).or(where(expiry_date: date..)) }
   scope :fefo, -> { order(arel_table[:expiry_date].asc.nulls_last, :id) }
 
+  scope :fefo_after, ->(lot) {
+    where("(COALESCE(lots.expiry_date, 'infinity'), lots.id) > (COALESCE(?::date, 'infinity'), ?)", lot.expiry_date, lot.id)
+  }
+  scope :in_stock, -> { where("EXISTS (#{StockMovement.on_hand_in_lot.to_sql})") }
+
   def expired?(on: Date.current)
     expiry_date.present? && expiry_date < on
   end

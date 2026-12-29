@@ -10,11 +10,18 @@ class BelowReorderLevelReport
   end
 
   def rows
-    usable = StockMovement.joins(:lot).merge(Lot.usable_on(@on)).group("lots.item_id").sum(:quantity)
-
-    Item.where(reorder_level: 1..)
-      .map { |item| Row.new(item: item, usable_quantity: usable.fetch(item.id, 0)) }
-      .select { |row| row.shortfall.positive? }
-      .sort_by { |row| [ -row.shortfall, row.item.sku ] }
+    Item
+      .with(usable: usable_quantities)
+      .joins("LEFT JOIN usable ON usable.item_id = items.id")
+      .where("items.reorder_level > COALESCE(usable.quantity, 0)")
+      .order(Arel.sql("items.reorder_level - COALESCE(usable.quantity, 0) DESC"), :sku)
+      .select("items.*", "COALESCE(usable.quantity, 0) AS usable_quantity")
+      .map { |item| Row.new(item: item, usable_quantity: item.usable_quantity.to_i) }
   end
+
+  private
+    def usable_quantities
+      StockMovement.joins(:lot).merge(Lot.usable_on(@on))
+        .group("lots.item_id").select("lots.item_id", "SUM(stock_movements.quantity) AS quantity")
+    end
 end

@@ -17,9 +17,41 @@ RSpec.describe ExpiringLotsReport do
     lot_in_stock("EXPIRED", today - 1)
     create(:lot, lot_number: "NO-STOCK", expiry_date: today + 3)
 
-    rows = described_class.new(within_days: 30, on: today).rows
+    report = described_class.new(within_days: 30, on: today)
 
-    expect(rows.map { |row| row.lot.lot_number }).to eq(%w[TODAY LATER])
+    expect(report.page(1).rows.map { |row| row.lot.lot_number }).to eq(%w[TODAY LATER])
+    expect(report.after(nil).rows.map { |row| row.lot.lot_number }).to eq(%w[TODAY LATER])
+  end
+
+  it "leaves out lots that have been used up" do
+    create(:stock_movement, :issue, lot: lot_in_stock("USED", today + 3), warehouse: warehouse, quantity: -5)
+    report = described_class.new(on: today)
+
+    expect(report.page(1).rows).to be_empty
+    expect(report.after(nil).rows).to be_empty
+  end
+
+  describe "#after" do
+    it "visits every lot and warehouse once, whatever the page size" do
+      lots = [ 2, 1, 1, 3 ].map.with_index { |days, n| lot_in_stock("L-#{n}", today + days, quantity: n + 1) }
+      other = create(:warehouse)
+      lots.each { |lot| create(:stock_movement, lot: lot, warehouse: other, quantity: 9) }
+      expected = lots.values_at(1, 2, 0, 3).flat_map { |lot| [ [ lot, warehouse ], [ lot, other ] ] }
+
+      (1..3).each do |per|
+        visited = []
+        position = nil
+        loop do
+          page = described_class.new(on: today).after(position, per: per)
+          visited.concat(page.rows.map { |row| [ row.lot, row.warehouse ] })
+          break if page.last?
+
+          position = [ page.rows.last.lot.expiry_date, page.rows.last.lot.id, page.rows.last.warehouse.id ]
+        end
+
+        expect(visited).to eq(expected)
+      end
+    end
   end
 
   it "counts the days left until each lot expires" do

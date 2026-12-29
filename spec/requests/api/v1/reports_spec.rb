@@ -59,6 +59,14 @@ RSpec.describe "api stock and reports", type: :request do
       expect(response).to have_http_status(:bad_request)
       expect(error_code).to eq("invalid_parameter")
     end
+
+    [ "1", "1:2:", "1:x", "#{"9" * 40}:1" ].each do |ids|
+      it "rejects a forged cursor for #{ids.truncate(12)}", openapi: false do
+        get api_v1_stock_path(after: Base64.urlsafe_encode64(ids)), headers: api_headers(token)
+
+        expect(response).to have_http_status(:bad_request)
+      end
+    end
   end
 
   describe "GET /api/v1/reports/expiring_lots" do
@@ -70,6 +78,25 @@ RSpec.describe "api stock and reports", type: :request do
 
       expect(response.parsed_body).to include("within_days" => 7)
       expect(response.parsed_body["lots"].map { |row| [ row.dig("lot", "id"), row["days_left"] ] }).to eq([ [ soon.id, 3 ] ])
+    end
+
+    it "pages through the lots with the next_cursor of each page" do
+      stub_const("StockOnHandReport::PER_PAGE", 1)
+      lots = [ 3, 5 ].map { |days| stock(expiry_date: Date.current + days, quantity: 2) }
+
+      get api_v1_reports_expiring_lots_path, headers: api_headers(token)
+      first = response.parsed_body
+      get api_v1_reports_expiring_lots_path(after: first["next_cursor"]), headers: api_headers(token)
+
+      expect([ first, response.parsed_body ].map { |page| page["lots"].map { |row| row.dig("lot", "id") } })
+        .to eq(lots.map { |lot| [ lot.id ] })
+      expect(response.parsed_body["next_cursor"]).to be_nil
+    end
+
+    it "rejects a cursor for a lot that does not exist" do
+      get api_v1_reports_expiring_lots_path(after: Base64.urlsafe_encode64("1:0")), headers: api_headers(token)
+
+      expect(response).to have_http_status(:bad_request)
     end
 
     it "defaults to 30 days" do

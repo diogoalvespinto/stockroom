@@ -20,8 +20,10 @@ RSpec::OpenAPI.enable_example = false
 RSpec::OpenAPI.partial_update = false
 RSpec::OpenAPI.post_process_hook = lambda do |_path, _records, spec|
   spec[:security] = [ { ApiToken: [] } ]
-  cursor = spec.dig(:paths, :"/api/v1/stock", :get, :responses, :"200", :content, :"application/json", :schema, :properties)
-  cursor[:next_cursor] = { type: %w[string null] } if cursor
+  spec[:paths].each_value do |operations|
+    page = operations.dig(:get, :responses, :"200", :content, :"application/json", :schema, :properties)
+    page[:next_cursor] = { type: %w[string null] } if page&.key?(:next_cursor)
+  end
 end
 RSpec::OpenAPI.comment = <<~COMMENT
   Generated from the request specs. Do not edit by hand: run

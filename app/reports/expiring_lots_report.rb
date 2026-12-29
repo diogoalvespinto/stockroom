@@ -4,17 +4,31 @@ class ExpiringLotsReport
 
   attr_reader :within_days, :on
 
-  def initialize(within_days: DEFAULT_WINDOW, on: Date.current, warehouse: nil)
+  def initialize(within_days: DEFAULT_WINDOW, on: Date.current)
     @within_days = within_days
     @on = on
-    @warehouse = warehouse
   end
 
-  def rows
-    lots = Lot.where(expiry_date: on..(on + within_days))
+  def lots
+    Lot.where(expiry_date: on..(on + within_days))
+  end
 
-    StockOnHandReport.new(warehouse: @warehouse, lots: lots).rows
-      .sort_by { |row| [ row.lot.expiry_date, row.warehouse.code, row.item.sku ] }
+  def page(number)
+    StockOnHandReport.new(lots: lots, order: StockOnHandReport::BY_EXPIRY).page(number)
+  end
+
+  def after(position, per: StockOnHandReport::PER_PAGE)
+    scope = lots
+      .joins("CROSS JOIN LATERAL (#{StockMovement.on_hand_in_lot.to_sql}) on_hand")
+      .order("lots.expiry_date", "lots.id", "on_hand.warehouse_id")
+      .limit(per + 1)
+    if position
+      scope = scope
+        .where("(lots.expiry_date, lots.id) >= (?, ?)", *position.first(2))
+        .where("(lots.expiry_date, lots.id, on_hand.warehouse_id) > (?, ?, ?)", *position)
+    end
+
+    StockOnHandReport.cursor_page(scope.pluck("on_hand.warehouse_id", "lots.id", "on_hand.quantity"), per: per)
   end
 
   def days_left(lot)

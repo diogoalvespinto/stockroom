@@ -3,5 +3,8 @@ These lots still hold stock and expire within <%= FlagExpiringLotsJob::WINDOW_IN
 <% @lots.each do |lot| -%>
 - <%= lot.expiry_date.iso8601 %>  <%= lot.item.sku %> <%= lot.item.name %>, lot <%= lot.lot_number %>
 <% end -%>
+<% if @total > @lots.size -%>
+And <%= @total - @lots.size %> more.
+<% end -%>
 
 See where they are: <%= expiring_report_url %>

@@ -534,6 +534,13 @@ CREATE UNIQUE INDEX index_items_on_sku ON public.items USING btree (sku);
 
 
 --
+-- Name: index_lots_on_expiry_date_and_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_lots_on_expiry_date_and_id ON public.lots USING btree (expiry_date, id);
+
+
+--
 -- Name: index_lots_on_item_id_and_lot_number; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -659,6 +666,7 @@ ALTER TABLE ONLY public.api_tokens
 SET search_path TO "$user", public;
 
 INSERT INTO "schema_migrations" (version) VALUES
+('20261229120000'),
 ('20261221110034'),
 ('20261221100516'),
 ('20261026201028'),
