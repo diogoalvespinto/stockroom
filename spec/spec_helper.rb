@@ -2,7 +2,7 @@ require "simplecov"
 SimpleCov.start "rails" do
   enable_coverage :branch
 
-  if ENV["CI"]
+  if ENV["CI"] && !ENV["OPENAPI"]
     coverage :line, minimum: 95
     coverage :branch, minimum: 90
   end
